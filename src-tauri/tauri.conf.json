@@ -43,7 +43,7 @@
 		"withGlobalTauri": false
 	},
 	"bundle": {
-		"createUpdaterArtifacts": true,
+		"createUpdaterArtifacts": false,
 		"active": true,
 		"targets": [
 			"nsis",
