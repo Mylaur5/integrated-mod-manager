@@ -1,7 +1,6 @@
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -11,6 +10,9 @@ use warp::http::StatusCode;
 use warp::{Filter, Rejection, Reply};
 
 static SUPPORTED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff"];
+
+static PREVIEW_PATH_CACHE: Lazy<tokio::sync::RwLock<HashMap<String, PathBuf>>> =
+    Lazy::new(|| tokio::sync::RwLock::new(HashMap::new()));
 
 /// Longest side of generated card thumbnails, in pixels. Leaves headroom for zoomed crops.
 const THUMB_MAX_SIDE: u32 = 1024;
@@ -80,11 +82,29 @@ async fn handle_rejection(err: Rejection) -> Result<impl Reply, Infallible> {
 }
 
 async fn handle_preview_image(subpath: String) -> Result<impl Reply, Rejection> {
-    tracing::info!("Preview image request for: {}", subpath);
+    tracing::debug!("Preview image request for: {}", subpath);
 
     let decoded_path = decode(&subpath)
         .map(|cow_str| cow_str.into_owned())
         .unwrap_or_else(|_| String::from(""));
+
+    // Check fast in-memory cache first to avoid redundant disk stat calls
+    {
+        let cached_file = {
+            let cache = PREVIEW_PATH_CACHE.read().await;
+            cache.get(&decoded_path).cloned()
+        };
+        if let Some(cached_file) = cached_file {
+            if cached_file.is_file() {
+                if let Ok(response) = serve_image_file(&cached_file).await {
+                    return Ok(response);
+                }
+            } else {
+                PREVIEW_PATH_CACHE.write().await.remove(&decoded_path);
+            }
+        }
+    }
+
     let directory = Path::new(&decoded_path);
 
     if !directory.exists() {
@@ -108,7 +128,13 @@ async fn handle_preview_image(subpath: String) -> Result<impl Reply, Rejection> 
 
         if preview_file.exists() && preview_file.is_file() {
             match serve_image_file(&preview_file).await {
-                Ok(response) => return Ok(response),
+                Ok(response) => {
+                    PREVIEW_PATH_CACHE
+                        .write()
+                        .await
+                        .insert(decoded_path, preview_file);
+                    return Ok(response);
+                }
                 Err(e) => {
                     tracing::error!("Error serving file {:?}: {}", preview_file, e);
                     continue;
@@ -250,8 +276,8 @@ fn bytes_response(bytes: Vec<u8>, mime_type: &str) -> warp::reply::Response {
 
 async fn serve_image_file(
     file_path: &Path,
-) -> Result<warp::reply::Response, Box<dyn std::error::Error>> {
-    let file_contents = fs::read(file_path)?;
+) -> Result<warp::reply::Response, Box<dyn std::error::Error + Send + Sync>> {
+    let file_contents = tokio::fs::read(file_path).await?;
 
     let mime_type = mime_guess::from_path(file_path)
         .first_or_octet_stream()
