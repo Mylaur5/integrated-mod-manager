@@ -74,7 +74,7 @@ panic = "abort"
 # Strip symbols for smaller binary
 strip = true
 # Prioritizes small binary size. Use `3` if you prefer speed.
-opt-level = "s"
+opt-level = 3
 
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.
