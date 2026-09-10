@@ -692,6 +692,15 @@ a {
 	transform: none;
 }
 
+:root[data-blur="false"] .backdrop-blur-sm,
+:root[data-blur="false"] .backdrop-blur-md,
+:root[data-blur="false"] .backdrop-blur-lg,
+:root[data-blur="false"] .backdrop-blur-xs,
+:root[data-blur="false"] .wbx {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
 .bgx-flash {
 	animation: bgx-flash 2s infinite alternate linear;
 	opacity: 0.5;
@@ -830,6 +839,8 @@ a {
 	grid-auto-rows: 17rem;
 }
 .card-generic {
+	content-visibility: auto;
+	contain-intrinsic-size: 14rem 17rem;
 	width: 14rem; /* w-56 */
 	height: var(--card-height); /* h-72 */
 	/* cursor: pointer; */

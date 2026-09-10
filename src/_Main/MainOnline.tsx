@@ -1,5 +1,6 @@
 import { apiClient } from "@/utils/api";
 import {
+	ANIMATIONS,
 	GAME,
 	ONLINE_DATA,
 	ONLINE_PATH,
@@ -30,6 +31,7 @@ export function resetPageCounts() {
 }
 function MainOnline() {
 	const [initial, setInitial] = useState(true);
+	const animations = useAtomValue(ANIMATIONS);
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const carouselRef = useRef<HTMLDivElement | null>(null);
 	const maxRef = useRef(0);
@@ -44,7 +46,6 @@ function MainOnline() {
 	const setRightSlideOverOpen = useSetAtom(RIGHT_SLIDEOVER_OPEN);
 	const [_, setSelected] = useAtom(ONLINE_SELECTED);
 	const types = useAtomValue(TYPES);
-	const [visibleRange, setVisibleRange] = useState({ start: -1, end: -1 });
 	const game = useAtomValue(GAME);
 	const onModClick = useCallback(
 		(e: React.MouseEvent<HTMLElement>, mod: OnlineMod) => {
@@ -117,56 +118,18 @@ function MainOnline() {
 
 	const scrollTimeoutRef = useRef<number | null>(null);
 	// const scrollIntervalRef = useRef<NodeJS.Timeout | null>(null);
-	const updateVisibilityRange = useCallback(() => {
-		if (!containerRef.current) return;
-
-		const box = containerRef.current.getBoundingClientRect();
-		let diff = 0;
-		const scale = parseInt((document.documentElement.style.fontSize || "16px").replace("px", ""))/16;
-		if (carouselRef.current) {
-			diff = carouselRef.current.getBoundingClientRect().height + 42 * scale;
-		}
-		const scrollTop = containerRef.current.scrollTop - diff;
-		const itemHeight = 304 * scale;
-		const itemWidth = 256 *scale;
-		const itemsPerRow = Math.floor(box.width / itemWidth);
-
-		const newStart = Math.floor(scrollTop / itemHeight) * itemsPerRow;
-		const newEnd = Math.ceil((scrollTop + box.height) / itemHeight) * itemsPerRow - 1;
-
-		// Only update if range actually changed
-		setVisibleRange((prev) => {
-			if (prev.start !== newStart || prev.end !== newEnd) {
-				return { start: newStart, end: newEnd };
-			}
-			return prev;
-		});
-	}, [containerRef.current, carouselRef.current]);
-
 	const handleScroll = useCallback(() => {
-		// Debounce visibility calculations
 		if (initial) {
 			setInitial(false);
 		}
-		// if (!scrollIntervalRef.current) {
-		// 	scrollIntervalRef.current = setInterval(() => {
-		// 		updateVisibilityRange();
-		// 		// Check for infinite scroll using optimized method
-		// 		checkLoadMore();
-		// 	}, 250); // Adjust interval as needed
-		// }
 		if (scrollTimeoutRef.current) {
 			clearTimeout(scrollTimeoutRef.current);
 		}
 
 		scrollTimeoutRef.current = setTimeout(() => {
-			// if (scrollIntervalRef.current) clearInterval(scrollIntervalRef.current);
-			// scrollIntervalRef.current = null;
-			updateVisibilityRange();
-			// Check for infinite scroll using optimized method
 			checkLoadMore();
-		}, 50); // ~60fps
-	}, [updateVisibilityRange, checkLoadMore, containerRef.current, carouselRef.current, initial]);
+		}, 50);
+	}, [checkLoadMore, initial]);
 	async function initialLoad(url: string, onlinePath: string, controller: AbortController) {
 		fetch(url, { signal: controller.signal })
 			.then((res) => {
@@ -200,7 +163,6 @@ function MainOnline() {
 		if (containerRef.current) {
 			containerRef.current.scrollTo({ top: 0 });
 		}
-		setVisibleRange({ start: -1, end: -1 });
 		prevLoadedRef.current = 0;
 		maxRef.current = 0;
 		setLoadError("");
@@ -270,32 +232,31 @@ function MainOnline() {
 	}, [onlineData, onlinePath, nsfw]);
 	// Memoize animation variants to prevent recreation on every render
 	const animationVariants = useMemo(
-		() => ({
+		() => (!animations ? {
+			hidden: { opacity: 1, y: 0 },
+			visible: { opacity: 1, y: 0 },
+			exit: { opacity: 1, y: 0 },
+		} : {
 			hidden: { opacity: initial ? 0 : 1, y: 20 },
 			visible: { opacity: 1, y: 0 },
 			exit: { opacity: initial ? 0 : 1, y: -20 },
 		}),
-		[initial]
+		[initial, animations]
 	);
 
 	// Memoize transition config
 	const transitionConfig = useCallback(
-		(index: number) => ({
-			duration: 0.3,
+		(index: number) => (!animations ? {
+			duration: 0,
+			delay: 0,
+		} : {
+			duration: 0.25,
 			ease: "easeOut" as const,
-			delay: initial ? 0.05 * index : 0,
+			delay: initial ? Math.min(0.02 * Math.max(0, index), 0.2) : 0,
 		}),
-		[initial]
+		[initial, animations]
 	);
 
-	// Determine if item should be visible
-	const isItemVisible = useCallback(
-		(index: number) => {
-			const { start, end } = visibleRange;
-			return start === -1 || (index >= start && index <= end) ? 0 : index < start ? 2 : 1;
-		},
-		[visibleRange]
-	);
 	//info(selected);
 	return (
 		<div
@@ -307,7 +268,6 @@ function MainOnline() {
 				<AnimatePresence mode="popLayout">
 					{onlinePath.startsWith("home") && filteredBannerData.length > 0 && (
 						<motion.div
-							layout
 							key={"banner"}
 							initial={{ opacity: 0, y: 20 }}
 							animate={{ opacity: 1, y: 0 }}
@@ -326,7 +286,6 @@ function MainOnline() {
 				{loadError && <div className="text-destructive text-xs py-2">{loadError}</div>}
 				<motion.div
 					className="min-h-fit card-grid card-grid-online grid justify-center w-full py-4"
-					layout
 					key={"content" + onlinePath}
 					initial={{ opacity: 0 }}
 					animate={{ opacity: 1 }}
@@ -334,11 +293,9 @@ function MainOnline() {
 					transition={transitionConfig(0)}
 				>
 					{filteredOnlineData.map((item, index) => {
-						const isVisible = isItemVisible(index);
 						return (
 							<motion.div
 								key={`${item._sModelName}-${item._idRow}`}
-								layout
 								variants={animationVariants}
 								initial="hidden"
 								animate="visible"
@@ -347,11 +304,7 @@ function MainOnline() {
 								onMouseUp={(e) => onModClick(e, item)}
 								onContextMenu={preventContextMenu}
 							>
-								{isVisible ? (
-									<div className="card-generic card-online"></div>
-								) : (
-									<CardOnline {...item} now={now} blur={nsfw == 1} show={textData._Main._components._Filter.Show} />
-								)}
+								<CardOnline {...item} now={now} blur={nsfw == 1} show={textData._Main._components._Filter.Show} />
 							</motion.div>
 						);
 					})}

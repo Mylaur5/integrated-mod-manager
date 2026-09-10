@@ -159,6 +159,7 @@ function App() {
 			document.documentElement.style.setProperty("--blur-lg", `${16 * blur}px`);
 			document.documentElement.classList.toggle("no-blur", blur === 0);
 			document.documentElement.style.setProperty("--blur-2xl", `${40 * blur}px`);
+			document.documentElement.setAttribute("data-blur", blur === 0 ? "false" : "true");
 		}
 		if (!animations) {
 			const style = document.createElement("style");
