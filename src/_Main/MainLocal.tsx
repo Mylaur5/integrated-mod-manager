@@ -1,4 +1,5 @@
 import {
+	ANIMATIONS,
 	CATEGORY,
 	CONFLICTS,
 	FILTER,
@@ -60,6 +61,7 @@ function MainLocal() {
 	const lastUpdated = useAtomValue(LAST_UPDATED);
 	const [modList, setModList] = useAtom(MOD_LIST);
 	const installedItems = useAtomValue(INSTALLED_ITEMS);
+	const animations = useAtomValue(ANIMATIONS);
 	const updateObj = useMemo(() => {
 		const obj: { [key: string]: boolean } = {};
 		installedItems.forEach((item) => {
@@ -71,21 +73,17 @@ function MainLocal() {
 	const filter = useAtomValue(FILTER);
 	const search = useAtomValue(SEARCH);
 	const source = useAtomValue(SOURCE);
-	const [filteredList, setFilteredList] = useState([] as Mod[]);
-	const [visibleRange, setVisibleRange] = useState({ start: -1, end: -1 });
 	const [selected, setSelected] = useAtom(SELECTED);
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const toggleOn = useAtomValue(SETTINGS).global.local.toggleClick;
 	const sort = useAtomValue(SORT);
-	const scrollTimeoutRef = useRef<number | null>(null);
 	const searchDBRef = useRef<MiniSearch<Mod> | null>(null);
-	const prevKeyRef = useRef("prev");
 	const prevEnabledRef = useRef("noData");
-	const filterChangeCountRef = useRef(0);
 	const changeTimeoutRef = useRef<number | null>(null);
-	// const scrollIntervalRef = useRef<NodeJS.Timeout | null>(null);
-	const keyRef = useRef<string | null>(null);
+
 	useEffect(() => {
+		// Reindex on every list change: search results are snapshots of the indexed entries,
+		// so a stale index shows outdated state (e.g. enabled) for mods matched by a search.
 		if (!searchDBRef.current && modList.length > 0) {
 			searchDBRef.current = new MiniSearch<Mod>({
 				idField: "path",
@@ -170,21 +168,23 @@ function MainLocal() {
 				setConflicts({ conflicts: [], mods: {} });
 			}
 		}
-		checkForHashCollisions();
+
+		const collisionTimer = setTimeout(() => {
+			checkForHashCollisions();
+		}, 200);
+
+		return () => {
+			clearTimeout(collisionTimer);
+		};
 	}, [modList]);
 	useEffect(() => {
-		filterChangeCountRef.current += 1;
-	}, [filter, category, search, sort]);
-	useEffect(() => {
-		keyRef.current = `${filter}-${category}-${search}-${modList.length}-${filterChangeCountRef.current}-${sort}`;
-		if (prevKeyRef.current !== keyRef.current) {
-			if (containerRef.current) {
-				containerRef.current.scrollTo({ top: 0 });
-			}
-			setVisibleRange({ start: -1, end: -1 });
-			setInitial(true);
+		if (containerRef.current) {
+			containerRef.current.scrollTo({ top: 0 });
 		}
-		prevKeyRef.current = keyRef.current;
+		setInitial(true);
+	}, [filter, category, search, sort]);
+
+	const filteredList = useMemo(() => {
 		let newList: Mod[] = [...modList];
 		if (search && search.includes("https://") && search.includes("gamebanana.com")) {
 			newList = newList.filter((mod) => mod.source == search);
@@ -216,7 +216,11 @@ function MainLocal() {
 					};
 					break;
 				case "upd":
-					modifier = (mod) => value == "any" || (value == "has" ? !!updateObj[mod.path] : !updateObj[mod.path]);
+					modifier = (mod) =>
+						value == "any" ||
+						(value == "has"
+							? !!(updateObj[mod.path] || updateObj[mod.name])
+							: !(updateObj[mod.path] || updateObj[mod.name]));
 					break;
 				default:
 					return;
@@ -265,8 +269,9 @@ function MainLocal() {
 				});
 				break;
 		}
-		setFilteredList(newList);
-	}, [modList, filter, category, search, sort]);
+
+		return newList;
+	}, [modList, filter, category, search, sort, updateObj]);
 
 	const handleClick = async (e: MouseEvent, mod: Mod) => {
 		const click = e.button;
@@ -294,57 +299,36 @@ function MainLocal() {
 				});
 		} else setSelected(mod.path == selected ? "" : mod.path);
 	};
-	const handleScroll = useCallback(() => {
-		if (initial) {
-			setInitial(false);
-		}
-		if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-		scrollTimeoutRef.current = setTimeout(() => {
-			if (containerRef.current) {
-				const scale = parseInt((document.documentElement.style.fontSize || "16px").replace("px", "")) / 16;
-				const box = containerRef.current.getBoundingClientRect();
-				const scrollTop = containerRef.current.scrollTop;
-				const itemHeight = 304 * scale;
-				const itemWidth = 256 * scale;
-				const itemsPerRow = Math.floor((box.width - 10) / itemWidth);
-				info(itemsPerRow, itemWidth, box.width - 10);
-				setVisibleRange({
-					start: Math.floor(scrollTop / itemHeight) * itemsPerRow,
-					end: Math.ceil((scrollTop + box.height) / itemHeight) * itemsPerRow - 1,
-				});
-			}
-		}, 50);
-	}, [initial]);
 
 	// Memoize animation variants to prevent recreation on every render
 	const animationVariants = useCallback(
-		() => ({
-			hidden: { opacity: initial ? 0 : 1, y: 20 },
+		() => (!animations ? {
+			hidden: { opacity: 1, y: 0 },
 			visible: { opacity: 1, y: 0 },
-			exit: { opacity: initial ? 0 : 1, y: -20 },
+			exit: { opacity: 1, y: 0 },
+			invisible: { opacity: 0 },
+		} : {
+			hidden: { opacity: initial ? 0 : 1, y: 15 },
+			visible: { opacity: 1, y: 0 },
+			exit: { opacity: initial ? 0 : 1, y: -15 },
 			invisible: { opacity: 0 },
 		}),
-		[initial]
+		[initial, animations]
 	);
 
 	// Memoize transition config
 	const transitionConfig = useCallback(
-		(index: number) => ({
-			duration: 0.3,
+		(index: number) => (!animations ? {
+			duration: 0,
+			delay: 0,
+		} : {
+			duration: 0.25,
 			ease: "easeOut" as const,
-			delay: initial ? 0.05 * index : 0,
+			delay: initial ? Math.min(0.02 * index, 0.2) : 0,
 		}),
-		[initial]
+		[initial, animations]
 	);
 
-	// Determine if item should be visible
-	const isItemVisible = useCallback(
-		(index: number) => {
-			const { start, end } = visibleRange;
-			return start === -1 || (index >= start && index <= end) ? 0 : index < start ? 2 : 1;
-		},
-		[visibleRange]
-	);
 	const noItems = useMemo(() => {
 		return (
 			<div
@@ -358,12 +342,11 @@ function MainLocal() {
 			</div>
 		);
 	}, [modList, source]);
-	// info(conflicts);
+
 	return (
 		<>
 			<div
 				ref={containerRef}
-				onScroll={handleScroll}
 				className="flex flex-col items-center w-full h-screen overflow-x-hidden overflow-y-auto duration-300"
 			>
 				{" "}
@@ -388,19 +371,15 @@ function MainLocal() {
 					<motion.div
 						layout
 						className="min-h-fit card-grid grid justify-center w-full py-4"
-						key={keyRef.current}
 						initial={{ opacity: 0, pointerEvents: "none" }}
 						animate={{ opacity: 1, pointerEvents: "auto" }}
 						exit={{ opacity: 0, pointerEvents: "none" }}
 						transition={{ ...transitionConfig(0) }}
 					>
 						{filteredList.map((mod, index) => {
-							const isVisible = isItemVisible(index);
-
 							return (
 								<motion.div
-									key={mod.path + keyRef.current}
-									layout
+									key={mod.path}
 									variants={animationVariants()}
 									initial="hidden"
 									animate="visible"
@@ -409,18 +388,14 @@ function MainLocal() {
 									onMouseUp={(e: any) => handleClick(e, mod)}
 									onContextMenu={preventContextMenu}
 								>
-									{isVisible ? (
-										<div className="card-generic"></div>
-									) : (
-										<CardLocal
-											item={mod}
-											selected={selected === mod.path}
-											lastUpdated={lastUpdated}
-											hasUpdate={updateObj[mod.path]}
-											updateAvl={textData.UpdateAvl}
-											inConflict={conflicts.mods[mod.path] ?? -1}
-										/>
-									)}
+									<CardLocal
+										item={mod}
+										selected={selected === mod.path}
+										lastUpdated={lastUpdated}
+										hasUpdate={updateObj[mod.path] || updateObj[mod.name]}
+										updateAvl={textData.UpdateAvl}
+										inConflict={conflicts.mods[mod.path] ?? -1}
+									/>
 								</motion.div>
 							);
 						})}
