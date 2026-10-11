@@ -35,7 +35,7 @@ const CardLocal = React.memo(({ item, selected, lastUpdated, hasUpdate, updateAv
 				borderColor: item.enabled ? "var(--accent)" : "",
 			}}
 		>
-			<div className="relative w-full fadein h-[calc(100%-2.5rem)] flex items-center justify-center duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none overflow-hidden bg-background/30">
+			<div className="relative w-full h-[calc(100%-2.5rem)] flex items-center justify-center duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none overflow-hidden bg-background/30">
 				<img
 					style={{
 						filter: item.enabled ? "none" : "brightness(0.5) saturate(0.5)",
@@ -65,7 +65,7 @@ const CardLocal = React.memo(({ item, selected, lastUpdated, hasUpdate, updateAv
 				/>
 			</div>
 			<div
-				className="relative bg-background/50 rounded-b-xl data-zzz:rounded-bl-3xl
+				className="relative bg-background/80 rounded-b-xl data-zzz:rounded-bl-3xl
 			 flex items-center w-full min-h-10 gap-2 px-3 header-img"
 			>
 				{inConflict >= 0 ? (
@@ -93,7 +93,7 @@ const CardLocal = React.memo(({ item, selected, lastUpdated, hasUpdate, updateAv
 			{item?.source && hasUpdate && (
 				<div
 					className="relative -mt-[calc(var(--card-height)-0.125rem)]
-			 flex items-center w-full h-8 bg-background/50 pointer-events-none duration-200 justify-center border-y header-img"
+			 flex items-center w-full h-8 bg-background/80 pointer-events-none duration-200 justify-center border-y header-img"
 				>
 					{" "}
 					<div className="absolute h-full w-full bgx-flash pointer-events-none" />
