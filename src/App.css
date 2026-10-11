@@ -883,6 +883,11 @@ a {
 	transform: scale(1.05); /* hover:scale-105 */
 }
 
+/* No hover/active effects on cards while scrolling: avoids repainting whole card rows every frame. */
+:root[data-scrolling="true"] .card-generic {
+	pointer-events: none;
+}
+
 .card-generic:active {
 	transform: scale(0.95); /* active:scale-95 */
 }

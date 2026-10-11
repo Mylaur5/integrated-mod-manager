@@ -184,6 +184,25 @@ function App() {
 			MotionGlobalConfig.skipAnimations = false;
 		}
 	}, [scale, blur, animations]);
+	// While any container scrolls, mark the root so card hover effects are suppressed (see App.css).
+	// Cards moving under a stationary cursor otherwise trigger hover repaints of whole rows every frame.
+	useEffect(() => {
+		const root = document.documentElement;
+		let timer: number | undefined;
+		const onScroll = () => {
+			if (root.dataset.scrolling !== "true") root.dataset.scrolling = "true";
+			window.clearTimeout(timer);
+			timer = window.setTimeout(() => {
+				delete root.dataset.scrolling;
+			}, 150);
+		};
+		document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+		return () => {
+			document.removeEventListener("scroll", onScroll, { capture: true });
+			window.clearTimeout(timer);
+			delete root.dataset.scrolling;
+		};
+	}, []);
 	useEffect(() => {
 		if (previousOnline !== online) {
 			setShowModeSwitch(true);
