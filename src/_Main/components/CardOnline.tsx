@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { EyeOffIcon, LoaderIcon, MessageSquareIcon, PlusIcon, ThumbsUpIcon } from "lucide-react";
 import { getTimeDifference, handleImageError } from "@/utils/utils";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ interface CardOnlineProps {
 		_aImages?: {
 			_sBaseUrl: string;
 			_sFile: string;
+			_sFile530?: string;
 		}[];
 	};
 	blur?: boolean;
@@ -26,15 +27,30 @@ interface CardOnlineProps {
 }
 //EDIT AFTER MERGE
 const Online = React.memo((data: CardOnlineProps) => {
-	const backgroundImage = data._aPreviewMedia?._aImages?.[0]
-		? `${data._aPreviewMedia._aImages[0]._sBaseUrl}/${data._aPreviewMedia._aImages[0]._sFile}`
+	// Prefer the 530px thumbnail over the full-size image to keep decoded bitmaps small.
+	const firstImage = data._aPreviewMedia?._aImages?.[0];
+	const backgroundImage = firstImage
+		? `${firstImage._sBaseUrl}/${firstImage._sFile530 || firstImage._sFile}`
 		: "/err";
 
+	// Only keep the image mounted near the viewport so memory stays flat while scrolling.
+	const ref = useRef<HTMLDivElement>(null);
+	const [nearby, setNearby] = useState(true);
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), {
+			rootMargin: "100% 0px",
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+
 	return (
-		<div className="card-generic card-online ">
+		<div ref={ref} className="card-generic card-online ">
 			<div className="min-h-full static overflow-hidden rounded-t-lg">
-				<img
-					className="fadein flex flex-col relative min-h-full top-0 items-center justify-center object-cover w-full duration-200 bg-center bg-no-repeat rounded-t-lg pointer-events-none"
+				{nearby && <img
+					className="flex flex-col relative min-h-full top-0 items-center justify-center object-cover w-full duration-200 bg-center bg-no-repeat rounded-t-lg pointer-events-none"
 					src={backgroundImage}
 					loading="lazy"
 						decoding="async"
@@ -43,9 +59,9 @@ const Online = React.memo((data: CardOnlineProps) => {
 						filter:
 							data._sInitialVisibility === "hide" && data.blur === true ? "brightness(0.5) blur(4px)" : "none",
 					}}
-				/>
-				<img
-					className="w-full fadein min-h-[calc(100%-3.5rem)] relative -translate-y-[100%] -top-14 duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none object-cover fadein flex flex-col items-center justify-center bg-center bg-no-repeat"
+				/>}
+				{nearby && <img
+					className="w-full min-h-[calc(100%-3.5rem)] relative -translate-y-[100%] -top-14 duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none object-cover flex flex-col items-center justify-center bg-center bg-no-repeat"
 					src={backgroundImage}
 					loading="lazy"
 						decoding="async"
@@ -54,10 +70,10 @@ const Online = React.memo((data: CardOnlineProps) => {
 						filter:
 							data._sInitialVisibility === "hide" && data.blur === true ? "brightness(0.5) blur(4px)" : "none",
 					}}
-				/>
+				/>}
 			</div>
 			{data._sInitialVisibility === "hide" && data.blur === true && (
-				<div className="max-h-0 fadein mb-41 -mt-41 w-fit z-20 self-center">
+				<div className="relative max-h-0 mb-41 -mt-41 w-fit z-20 self-center">
 					<Button
 						className=" bg-background/50 duration-200 pointer-events-auto"
 						onClick={(e) => {
@@ -74,12 +90,12 @@ const Online = React.memo((data: CardOnlineProps) => {
 				</div>
 			)}
 			<div
-				className={`relative w-fit bg-background/50 text-accent -mt-68 flex flex-col items-center px-4 py-1 mb-44 rounded-br-lg pointer-events-none`}
+				className={`relative w-fit bg-background/80 text-accent -mt-68 flex flex-col items-center px-4 py-1 mb-44 rounded-br-lg pointer-events-none`}
 			>
 				{data._sModelName}
 			</div>
 
-			<div className={`relative bg-background/50 flex flex-col items-center w-full px-4 py-1`}>
+			<div className={`relative bg-background/80 flex flex-col items-center w-full px-4 py-1`}>
 				<Input
 					readOnly
 					type="text"
