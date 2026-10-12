@@ -113,6 +113,10 @@ store.sub(SETTINGS, () => {
 export function getImageUrl(path: string): string {
 	return HIDE_PREVIEWS?"":`${IMAGE_SERVER_URL}/${src}/${managedSRC}/${path}`;
 }
+/** Card-sized version of the preview (downscaled and cached by the image server). */
+export function getThumbUrl(path: string): string {
+	return HIDE_PREVIEWS?"":`${IMAGE_SERVER_URL.replace(/\/preview$/, "/thumb")}/${src}/${managedSRC}/${path}`;
+}
 export function getTimeDifference(startTimestamp: number, endTimestamp: number) {
 	const secInMinute = 60;
 	const secInHour = secInMinute * 60;

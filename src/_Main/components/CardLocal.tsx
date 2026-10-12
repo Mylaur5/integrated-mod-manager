@@ -1,6 +1,6 @@
 import React from "react";
 import { Label } from "@/components/ui/label";
-import { getImageUrl, handleImageError, handleInAppLink } from "@/utils/utils";
+import { getThumbUrl, handleImageError, handleInAppLink } from "@/utils/utils";
 import { Link2Icon, Link2OffIcon, SwordsIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { openConflict } from "@/utils/vars";
@@ -27,7 +27,7 @@ interface CardLocalProps {
 }
 //EDIT AFTER MERGE
 const CardLocal = React.memo(({ item, selected, lastUpdated, hasUpdate, updateAvl, inConflict }: CardLocalProps) => {
-	const previewUrl = `${getImageUrl(item.path)}?${lastUpdated}`;
+	const previewUrl = `${getThumbUrl(item.path)}?${lastUpdated}`;
 	return (
 		<div
 			className={`card-generic ${selected ? "selected-card" : ""}`}
