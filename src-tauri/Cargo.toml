@@ -34,6 +34,8 @@ tokio = { version = "1.45.1", features = ["rt-multi-thread", "fs", "io-util", "m
 # HTTP server dependencies
 warp = { version = "0.4.2", features = ["test"] }
 mime_guess = "2.0.4"
+# Card-sized thumbnails for preview images (decode + downscale once, then cache)
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
 # Additional async utilities
 once_cell = "1.19.0"
 log = "0.4.20"
