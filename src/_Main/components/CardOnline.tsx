@@ -32,10 +32,12 @@ const Online = React.memo((data: CardOnlineProps) => {
 
 	return (
 		<div className="card-generic card-online ">
-			<div className="min-h-full static">
+			<div className="min-h-full static overflow-hidden rounded-t-lg">
 				<img
 					className="fadein flex flex-col relative min-h-full top-0 items-center justify-center object-cover w-full duration-200 bg-center bg-no-repeat rounded-t-lg pointer-events-none"
 					src={backgroundImage}
+					loading="lazy"
+						decoding="async"
 					onError={(e) => handleImageError(e,true)}
 					style={{
 						filter:
@@ -45,6 +47,8 @@ const Online = React.memo((data: CardOnlineProps) => {
 				<img
 					className="w-full fadein min-h-[calc(100%-3.5rem)] relative -translate-y-[100%] -top-14 duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none object-cover fadein flex flex-col items-center justify-center bg-center bg-no-repeat"
 					src={backgroundImage}
+					loading="lazy"
+						decoding="async"
 					onError={(e) => handleImageError(e)}
 					style={{
 						filter:

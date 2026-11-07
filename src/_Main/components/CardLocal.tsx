@@ -54,6 +54,8 @@ const CardLocal = React.memo(({ item, selected, lastUpdated, hasUpdate, updateAv
 					}}
 					className="w-full h-full relative object-contain object-center"
 					src={previewUrl}
+					loading="lazy"
+					decoding="async"
 					onError={(e) => handleImageError(e)}
 					onLoad={(e)=>{
 						const img = e.currentTarget;
