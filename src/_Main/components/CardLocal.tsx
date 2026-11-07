@@ -35,14 +35,7 @@ const CardLocal = React.memo(({ item, selected, lastUpdated, hasUpdate, updateAv
 				borderColor: item.enabled ? "var(--accent)" : "",
 			}}
 		>
-			<img
-				style={{ filter: item.enabled ? "brightness(1) blur(8px) " : " blur(8px) brightness(0.5) saturate(0.5)" }}
-				className="fadein object-cover w-full h-full pointer-events-none"
-				src={previewUrl}
-				onError={(e) => handleImageError(e, true)}
-			/>
-
-			<div className="relative w-full fadein h-[calc(100%-2.5rem)] flex items-center justify-center -mt-[calc(var(--card-height)-0.125rem)] duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none overflow-hidden">
+			<div className="relative w-full fadein h-[calc(100%-2.5rem)] flex items-center justify-center duration-200 rounded-t-lg data-gi:rounded-none pointer-events-none overflow-hidden bg-background/30">
 				<img
 					style={{
 						filter: item.enabled ? "none" : "brightness(0.5) saturate(0.5)",
