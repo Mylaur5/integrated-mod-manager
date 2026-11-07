@@ -157,10 +157,22 @@ fn error_reply(message: String, code: StatusCode) -> warp::reply::Response {
 
 /// Resolves a preview request path to the preview image file inside that mod directory.
 /// On failure, returns the error response to send back.
-fn resolve_preview_file(subpath: &str) -> Result<PathBuf, warp::reply::Response> {
+async fn resolve_preview_file(subpath: &str) -> Result<PathBuf, warp::reply::Response> {
     let decoded_path = decode(subpath)
         .map(|cow_str| cow_str.into_owned())
         .unwrap_or_else(|_| String::from(""));
+
+    let cached_file = {
+        let cache = PREVIEW_PATH_CACHE.read().await;
+        cache.get(&decoded_path).cloned()
+    };
+    if let Some(cached_file) = cached_file {
+        if cached_file.is_file() {
+            return Ok(cached_file);
+        }
+        PREVIEW_PATH_CACHE.write().await.remove(&decoded_path);
+    }
+
     let directory = Path::new(&decoded_path);
 
     if !directory.exists() {
@@ -173,6 +185,10 @@ fn resolve_preview_file(subpath: &str) -> Result<PathBuf, warp::reply::Response>
     for ext in SUPPORTED_EXTENSIONS {
         let preview_file = directory.join(format!("preview.{}", ext));
         if preview_file.is_file() {
+            PREVIEW_PATH_CACHE
+                .write()
+                .await
+                .insert(decoded_path.clone(), preview_file.clone());
             return Ok(preview_file);
         }
     }
@@ -214,7 +230,7 @@ fn make_thumbnail(path: &Path) -> Result<Option<(Vec<u8>, &'static str)>, image:
 /// file version and kept in memory. GIFs (to keep animation), images that are already small and
 /// anything that fails to decode are served as the original file instead.
 async fn handle_thumb_image(subpath: String) -> Result<warp::reply::Response, Rejection> {
-    let preview_file = match resolve_preview_file(&subpath) {
+    let preview_file = match resolve_preview_file(&subpath).await {
         Ok(path) => path,
         Err(response) => return Ok(response),
     };
