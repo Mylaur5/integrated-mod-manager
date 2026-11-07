@@ -36,6 +36,7 @@ import ToastProvider from "./_Toaster/ToastProvider";
 import Progress from "./_Progress/Progress";
 import { Mod, ModData } from "./utils/types";
 import Optimizing from "./_Optimizing/Optimizing";
+import FpsMeter from "./utils/FpsMeter";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -85,6 +86,22 @@ function App() {
 	const [data, setData] = useAtom(DATA);
 
 	const [isOptimizing, setIsOptimizing] = useState(false);
+
+	// Ctrl+Shift+F toggles the FPS meter; the choice persists in localStorage.
+	const [fpsOn, setFpsOn] = useState(() => localStorage.getItem("imm-fps") === "1");
+	useEffect(() => {
+		localStorage.setItem("imm-fps", fpsOn ? "1" : "0");
+	}, [fpsOn]);
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "f") {
+				e.preventDefault();
+				setFpsOn((v) => !v);
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
 
 	const afterInit = useCallback(async () => {
 		saveConfigs();
@@ -236,6 +253,7 @@ function App() {
 	);
 	return (
 		<div id="background" className="game-font fixed border-b flex flex-row items-start justify-start w-full h-full">
+			{(import.meta.env.DEV || fpsOn) && <FpsMeter />}
 			<div
 				className="bg-bgg fixed w-screen h-screen"
 				style={{
