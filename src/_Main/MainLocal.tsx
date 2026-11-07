@@ -369,7 +369,6 @@ function MainLocal() {
 				{noItems}
 				<AnimatePresence mode="popLayout">
 					<motion.div
-						layout
 						className="min-h-fit card-grid grid justify-center w-full py-4"
 						initial={{ opacity: 0, pointerEvents: "none" }}
 						animate={{ opacity: 1, pointerEvents: "auto" }}
