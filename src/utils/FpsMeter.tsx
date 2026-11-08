@@ -20,7 +20,7 @@ export default function FpsMeter() {
 		return () => cancelAnimationFrame(id);
 	}, []);
 	return (
-		<div className="fixed top-1 right-1 z-[9999] px-1 text-xs bg-black/70 text-green-400 pointer-events-none">
+		<div className="fixed top-10 right-1 z-[9999] px-1 text-xs bg-black/70 text-green-400 pointer-events-none">
 			{fps} FPS
 		</div>
 	);
